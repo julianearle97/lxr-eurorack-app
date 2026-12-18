@@ -6,6 +6,7 @@
 #include <assert.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <pthread.h>
 const int8_t lxr_custom_samples[96]={
     [0]=127,[8]=127,[16]=127,[24]=127,[32]=127,[40]=127,
     [48]=127,[56]=127,[64]=127,[72]=127,[80]=127,[88]=127
@@ -23,6 +24,19 @@ static void apply_kit(uint8_t kit){
         const uint8_t enabled=(uint8_t)(((v+kit)&1u)==0u);
         SampleVoiceControl_set(v,enabled,(uint8_t)((v+kit)%12),64,127);
     }
+}
+/* Simulates kit/menu writes preempting audio playback. Only the audio
+ * processing thread calls sync/trigger/render; UI only publishes settings.
+ */
+static void *ui_kit_churn(void *unused){
+    (void)unused;
+    for(unsigned k=0;k<10000;k++){
+        SampleVoiceControl_beginKit();
+        for(uint8_t v=0;v<7;v++){
+            SampleVoiceControl_set(v,((k+v)&1u)==0u,(uint8_t)((k+v)%12),64,127);
+        }
+    }
+    return 0;
 }
 int main(void){
     int16_t buffer[16];
@@ -53,6 +67,23 @@ int main(void){
         SampleVoiceControl_beginKit();
         assert(!SampleVoiceControl_isSample(4));
     }
-    puts("sample kit state cycling and CLP/CYM tests passed");
+    pthread_t updater;
+    assert(pthread_create(&updater,0,ui_kit_churn,0)==0);
+    for(unsigned k=0;k<10000;k++){
+        for(uint8_t v=0;v<7;v++){
+            SampleVoiceControl_trigger(v,127);
+            SampleVoiceControl_render(v,buffer,8);
+        }
+    }
+    assert(pthread_join(updater,0)==0);
+    SampleVoiceControl_beginKit();
+    for(uint8_t v=0;v<7;v++)SampleVoiceControl_set(v,1,4,64,127);
+    for(uint8_t v=0;v<7;v++){
+        assert(SampleVoiceControl_isSample(v));
+        SampleVoiceControl_trigger(v,127);
+        SampleVoiceControl_render(v,buffer,8);
+        assert(buffer[0]>10000);
+    }
+    puts("sample kit cycling, CLP/CYM, and concurrent UI publication tests passed");
     return 0;
 }
