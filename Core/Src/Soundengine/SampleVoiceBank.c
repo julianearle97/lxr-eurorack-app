@@ -16,12 +16,20 @@ void SampleVoiceBank_setVoice(SampleVoiceBank *b,uint8_t voice,uint8_t enabled,
     SampleVoiceState *v=&b->voices[voice];
     const uint8_t new_enabled=!!enabled;
     const uint8_t new_sample=sample_id%SAMPLE_SLOT_COUNT;
+    const uint8_t new_volume=volume>127?127:volume;
+    /* The trigger path reconciles parameters for safety. Identical settings
+     * must not do a floating-point exp2 calculation on every note-on.
+     */
+    if(v->increment_q16 && v->enabled==new_enabled &&
+       v->sample_id==new_sample && v->pitch==pitch &&
+       v->volume==new_volume) return;
     /* Keep the playing one-shot alive while editing pitch or volume. */
     if(v->enabled != new_enabled || v->sample_id != new_sample)
         v->phase_q16=UINT64_MAX;
     v->enabled=new_enabled;
     v->sample_id=new_sample;
-    v->volume=volume>127?127:volume;
+    v->volume=new_volume;
+    v->pitch=pitch;
     /* Pitch 64 = original speed; 0/127 ~= -24/+24 semitones. */
     int32_t semitones=((int32_t)pitch-64)*24/63;
     float ratio=exp2f((float)semitones/12.0f);
