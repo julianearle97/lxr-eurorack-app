@@ -21,6 +21,18 @@ void SampleVoiceControl_init(void){
     SampleVoiceBank_assign(&bank,5,lxr_old_ride,66150);
     initialized=1;
 }
+/* Start a kit with a clean playback state. Keep the immutable sample bank.
+ * This is called once per kit transition, never on each note trigger.
+ * The subsequent menu_applyAllSamples() restores the seven saved modes.
+ */
+void SampleVoiceControl_beginKit(void){
+    SampleVoiceControl_init();
+    for(uint8_t voice=0; voice<SAMPLE_VOICE_COUNT; ++voice){
+        SampleVoiceBank_stop(&bank,voice);
+        bank.voices[voice].enabled=0;
+    }
+    active_hat=5;
+}
 void SampleVoiceControl_set(uint8_t voice,uint8_t enabled,uint8_t slot,uint8_t pitch,uint8_t volume){
     if(voice>=7)return;
     SampleVoiceControl_init();
