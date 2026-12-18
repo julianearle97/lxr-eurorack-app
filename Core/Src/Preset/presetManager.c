@@ -31,6 +31,7 @@
 //#include "Soundengine/Sequencer/sequencer.h"
 #include "Soundengine/Soundengine.h"
 #include "Soundengine/DSPAudio/mixer.h"
+#include "Soundengine/SampleVoiceControl.h"
 
 FRESULT preset_savePatternSD(uint8_t presetNr);
 //FRESULT preset_loadPatternSD(uint8_t presetNr);
@@ -60,12 +61,30 @@ static void sample_resetKit(uint8_t kit){
         sampleKitParams[kit][v*4+3]=127;
     }
 }
+/* Normalize saved state before either saving or restoring it.
+ * Parameter values outside valid SYN/SMP and slot ranges are never applied.
+ */
+static void sample_normalize(uint8_t *settings){
+    for(unsigned v=0;v<7;v++){
+        uint8_t *p=&settings[v*4];
+        p[0]=(p[0]==1u)?1u:0u;
+        if(p[1]<1u || p[1]>12u)p[1]=1u;
+        if(p[2]>127u)p[2]=64u;
+        if(p[3]>127u)p[3]=127u;
+    }
+}
 static void sample_saveKit(uint8_t kit){
     if(kit>=NUM_KIT_SLOTS)return;
     memcpy(sampleKitParams[kit],&activeParameters[PAR_SAMPLE_V1_MODE],SAMPLE_KIT_BYTES);
+    sample_normalize(sampleKitParams[kit]);
 }
 static void sample_loadKit(uint8_t kit){
     if(kit>=NUM_KIT_SLOTS)return;
+    sample_normalize(sampleKitParams[kit]);
+    /* Clear old playing one-shots and stale modes. Reinstall all seven
+     * saved settings only AFTER the normal kit parameter propagation.
+     */
+    SampleVoiceControl_beginKit();
     memcpy(&activeParameters[PAR_SAMPLE_V1_MODE],sampleKitParams[kit],SAMPLE_KIT_BYTES);
     menu_applyAllSamples();
 }
@@ -585,8 +604,9 @@ void preset_init(uint8_t presetNr)
 	memcpy(activeParameters, mainParameters[presetNr], sizeof(uint8_t) * END_OF_SOUND_PARAMETERS);
 	rumble_loadKit(presetNr);
 		idm_loadKit(presetNr);
-		sample_loadKit(presetNr);
+
 	preset_sendDrumsetParameters();
+	sample_loadKit(presetNr);
 	//frontPanel_sendData(PRESET,PRESET_LOAD,presetNr);
 
 }
@@ -682,7 +702,7 @@ void preset_loadDrumsetRam(uint8_t presetNr, uint8_t isMorph, uint8_t sendImmedi
 
 		rumble_loadKit(presetNr);
         idm_loadKit(presetNr);
-        sample_loadKit(presetNr);
+
 		preset_saveLastUsedPresetNrToSD(presetNr);
 
 	}
