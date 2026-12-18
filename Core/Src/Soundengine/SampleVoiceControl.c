@@ -46,18 +46,18 @@ void SampleVoiceControl_init(void){
 /* Called by UI/kit thread: only publish the requested reset.
  * Do NOT mutate the live sample bank or playback phase here. */
 void SampleVoiceControl_beginKit(void){
-    ++kit_generation;
+    __atomic_add_fetch(&kit_generation,1u,__ATOMIC_RELEASE);
 }
 void SampleVoiceControl_set(uint8_t voice,uint8_t enabled,uint8_t slot,uint8_t pitch,uint8_t volume){
     if(voice>=SAMPLE_VOICE_COUNT)return;
-    desired[voice]=pack(enabled,slot%SAMPLE_SLOT_COUNT,pitch,volume);
+    __atomic_store_n(&desired[voice],pack(enabled,slot%SAMPLE_SLOT_COUNT,pitch,volume),__ATOMIC_RELEASE);
 }
 /* This is run exclusively from mixer_calcNextSampleBlock() (or a host test).
  * Note-trigger functions may call it too; they run in the same audio context.
  */
 void SampleVoiceControl_sync(void){
     SampleVoiceControl_init();
-    const uint32_t generation=kit_generation;
+    const uint32_t generation=__atomic_load_n(&kit_generation,__ATOMIC_ACQUIRE);
     if(generation!=applied_generation){
         for(uint8_t i=0;i<SAMPLE_VOICE_COUNT;i++){
             SampleVoiceBank_stop(&bank,i);
@@ -68,7 +68,7 @@ void SampleVoiceControl_sync(void){
         applied_generation=generation;
     }
     for(uint8_t i=0;i<SAMPLE_VOICE_COUNT;i++){
-        const uint32_t config=desired[i];
+        const uint32_t config=__atomic_load_n(&desired[i],__ATOMIC_ACQUIRE);
         if(config==applied[i])continue;
         SampleVoiceBank_setVoice(&bank,i,
             (uint8_t)(config&1u),
