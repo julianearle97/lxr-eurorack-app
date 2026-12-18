@@ -15,6 +15,7 @@ on:
       - fix/sample-live-params-names
       - fix/kit-smp-persist-dual-ride-v1579
       - fix/sample-kit-recall-rearm-v1580
+      - fix/sample-kit-state-stability-v1581
 jobs:
   compile:
     runs-on: ubuntu-24.04
@@ -36,6 +37,10 @@ jobs:
         run: |
           cc -O2 -std=c11 -Wall -Wextra -ICore/Inc tests/sample_voice_host.c Core/Src/Soundengine/SampleVoiceBank.c -lm -o /tmp/sample-test
           /tmp/sample-test
+      - name: Test sample kit switching and CLP/CYM replay
+        run: |
+          cc -O2 -std=c11 -Wall -Wextra -ICore/Inc tests/sample_kit_state_host.c Core/Src/Soundengine/SampleVoiceBank.c Core/Src/Soundengine/SampleVoiceControl.c -lm -o /tmp/sample-kit-test
+          /tmp/sample-kit-test
       - name: Require user's 12 actual samples before publishing an image
         run: |
           if grep -Fq 'lxr_custom_samples[1]' Core/Src/Soundengine/UserSampleBank.c; then
@@ -54,6 +59,6 @@ jobs:
       - name: Upload experimental firmware image (first hardware test)
         uses: actions/upload-artifact@v4
         with:
-          name: lxr-v1.58.0-smp-kit-recall-fix
+          name: lxr-v1.58.1-sample-kit-stability-experimental
           path: build/release/LXRE*.img
           if-no-files-found: error
