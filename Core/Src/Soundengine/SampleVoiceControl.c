@@ -46,6 +46,12 @@ void SampleVoiceControl_init(void){
 /* Called by UI/kit thread: only publish the requested reset.
  * Do NOT mutate the live sample bank or playback phase here. */
 void SampleVoiceControl_beginKit(void){
+    /* Publish SYN for every voice before advancing the kit epoch.
+     * An audio block interrupting this transition cannot resurrect
+     * an enabled sample from the previous kit.
+     */
+    for(uint8_t voice=0; voice<SAMPLE_VOICE_COUNT; ++voice)
+        __atomic_store_n(&desired[voice],0u,__ATOMIC_RELEASE);
     __atomic_add_fetch(&kit_generation,1u,__ATOMIC_RELEASE);
 }
 void SampleVoiceControl_set(uint8_t voice,uint8_t enabled,uint8_t slot,uint8_t pitch,uint8_t volume){
