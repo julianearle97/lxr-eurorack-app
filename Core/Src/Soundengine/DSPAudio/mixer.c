@@ -563,7 +563,11 @@ IN_ITCM_RAM static inline void mixer_addDataToOutput(uint8_t dest, const float p
 //-----------------------------------------------------------------------
 IN_ITCM_RAM void mixer_calcNextSampleBlock(int16_t* output,int16_t* output2)
 {
-	voiceControl_processQueue();
+	/* Apply pending kit/sample settings in the audio thread before any
+     * queued note-on can trigger an old voice configuration. */
+    menu_applyAllSamples();
+    SampleVoiceControl_sync();
+    voiceControl_processQueue();
 #if !EURORACK_MODULE
 	r2_Available = (switch_r2_GPIO_Port->IDR & switch_r2_Pin)>0;
 	l1_Available = (switch_l1_GPIO_Port->IDR & switch_l1_Pin)>0;
