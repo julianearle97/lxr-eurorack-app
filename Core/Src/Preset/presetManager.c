@@ -1176,34 +1176,60 @@ FRESULT preset_loadDrumsetSD(uint8_t presetNr)
 #endif
 	//then the data
 	res=preset_readDrumsetData(presetNr);
-	if(res==FR_OK) {
-		uint8_t ext[8];
-		UINT n=0;
-		memset(rumbleKitParams[presetNr],0,4);
-		FRESULT extraRes=f_read((FIL*)&SDFile,ext,sizeof(ext),&n);
-		if(extraRes==FR_OK && n==sizeof(ext) && ext[0]=='R' && ext[1]=='M' && ext[2]=='B' && ext[3]==1) {
-			for(unsigned k=0;k<4;++k) rumbleKitParams[presetNr][k] = ext[4+k] <= 127 ? ext[4+k] : 127;
-		}
-		/* Old factory/V4 kits without IDM extension remain glitch-free. */
-		uint8_t idmExt[4+IDM_KIT_BYTES];
-		UINT idmRead=0;
-		FRESULT idmRes=f_read((FIL*)&SDFile,idmExt,sizeof(idmExt),&idmRead);
-		if(idmRes==FR_OK && idmRead==sizeof(idmExt) && idmExt[0]=='I' && idmExt[1]=='D' && idmExt[2]=='M' && idmExt[3]==1) {
-			for(unsigned k=0;k<IDM_KIT_BYTES;k++) idmKitParams[presetNr][k]=idmExt[k+4];
-		}
-
-        /* Factory/earlier custom kits have no SMP block; default SYN. */
+    if(res==FR_OK) {
+        /* Optional custom kit records may differ across experimental
+         * releases. Earlier firmware could omit RMB or IDM entirely, so
+         * reading SMP at one fixed offset incorrectly discarded valid
+         * sample assignments. Parse tagged records independently.
+         *
+         * Start only AFTER the known fixed-length factory kit payload.
+         * Limit scanning to the small extension area (192 bytes), and
+         * require a complete record before applying any of its data.
+         */
+        memset(rumbleKitParams[presetNr],0,4);
+        memset(idmKitParams[presetNr],0,IDM_KIT_BYTES);
         sample_resetKit(presetNr);
-        uint8_t sampleExt[4+SAMPLE_KIT_BYTES];
-        UINT sampleRead=0;
-        FRESULT sampleRes=f_read((FIL*)&SDFile,sampleExt,sizeof(sampleExt),&sampleRead);
-        if(sampleRes==FR_OK && sampleRead==sizeof(sampleExt) &&
-           sampleExt[0]=='S' && sampleExt[1]=='M' && sampleExt[2]=='P' && sampleExt[3]==1){
-            for(unsigned k=0;k<SAMPLE_KIT_BYTES;k++)
-                sampleKitParams[presetNr][k]=sampleExt[k+4];
+        FSIZE_t pos=f_tell((FIL*)&SDFile);
+        const FSIZE_t fileEnd=f_size((FIL*)&SDFile);
+        unsigned scanned=0u;
+        while(pos+4u<=fileEnd && scanned<192u) {
+            uint8_t tag[4];
+            UINT got=0;
+            if(f_lseek((FIL*)&SDFile,pos)!=FR_OK)break;
+            if(f_read((FIL*)&SDFile,tag,4u,&got)!=FR_OK || got!=4u)break;
+            uint8_t length=0u;
+            uint8_t type=0u;
+            if(tag[0]=='R' && tag[1]=='M' && tag[2]=='B' && tag[3]==1u) {
+                length=4u;type=1u;
+            } else if(tag[0]=='I' && tag[1]=='D' && tag[2]=='M' && tag[3]==1u) {
+                length=IDM_KIT_BYTES;type=2u;
+            } else if(tag[0]=='S' && tag[1]=='M' && tag[2]=='P' && tag[3]==1u) {
+                length=SAMPLE_KIT_BYTES;type=3u;
+            }
+            if(length && pos+4u+length<=fileEnd) {
+                uint8_t payload[IDM_KIT_BYTES];
+                got=0u;
+                if(f_read((FIL*)&SDFile,payload,length,&got)!=FR_OK || got!=length)break;
+                if(type==1u) {
+                    for(unsigned k=0;k<4u;k++)
+                        rumbleKitParams[presetNr][k]=payload[k]>127u?127u:payload[k];
+                } else if(type==2u) {
+                    memcpy(idmKitParams[presetNr],payload,IDM_KIT_BYTES);
+                } else {
+                    memcpy(sampleKitParams[presetNr],payload,SAMPLE_KIT_BYTES);
+                    sample_normalize(sampleKitParams[presetNr]);
+                }
+                pos+=(FSIZE_t)(4u+length);
+                scanned+=(unsigned)(4u+length);
+            } else {
+                /* Unknown or incomplete record: search next byte for a
+                 * recognized versioned header; never apply partial data. */
+                ++pos;
+                ++scanned;
+            }
         }
+    }
 
-	}
 #if !CALC_SAMPLES_IN_INTERRUPT
 	//to prevent audio dropouts
 	soundengine_calcNextSampleBlock();
