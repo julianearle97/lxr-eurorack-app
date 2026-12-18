@@ -10,7 +10,7 @@ typedef struct { const int8_t *data; uint32_t length; } SampleSlot;
 typedef struct {
     uint64_t phase_q16;
     uint32_t increment_q16;
-    uint8_t sample_id, enabled, volume, velocity;
+    uint8_t sample_id, enabled, volume, velocity, pitch;
 } SampleVoiceState;
 typedef struct {
     SampleVoiceState voices[SAMPLE_VOICE_COUNT];
