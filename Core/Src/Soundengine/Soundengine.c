@@ -12,6 +12,7 @@
  * NOTICE.md. See LICENSE and NOTICE.md in the root of the repository.
  */
 #include "Soundengine/Soundengine.h"
+#include "Soundengine/QuadSynth.h"
 #include "Soundengine/AudioCodecManager.h"
 #include "Preset/PresetManager.h"
 #include <string.h>
@@ -23,9 +24,9 @@ uint8_t soundengine_calcNextSampleBlock()
 	if(bCurrentSampleValid!= SAMPLE_VALID)
 	{
 	#if USE_DAC2
-		mixer_calcNextSampleBlock((int16_t*)&dma_buffer[bCurrentSampleValid*(OUTPUT_DMA_SIZE*2)],(int16_t*)&dma_buffer2[bCurrentSampleValid*(OUTPUT_DMA_SIZE*2)]);
+		qs_hardware_render((int16_t*)&dma_buffer[bCurrentSampleValid*(OUTPUT_DMA_SIZE*2)],(int16_t*)&dma_buffer2[bCurrentSampleValid*(OUTPUT_DMA_SIZE*2)]);
 	#else
-		mixer_calcNextSampleBlock(&dma_buffer[bCurrentSampleValid*(OUTPUT_DMA_SIZE*2)],&dma_buffer2[(1-bCurrentSampleValid)*(OUTPUT_DMA_SIZE*2)]);
+		qs_hardware_render(&dma_buffer[bCurrentSampleValid*(OUTPUT_DMA_SIZE*2)],&dma_buffer2[(1-bCurrentSampleValid)*(OUTPUT_DMA_SIZE*2)]);
 	#endif
 		bCurrentSampleValid = SAMPLE_VALID;
 
@@ -37,7 +38,7 @@ uint8_t soundengine_calcNextSampleBlock()
 
 void soundengine_init()
 {
-	mixer_init();
+	qs_init();
 
 
 
@@ -46,7 +47,7 @@ void soundengine_init()
 	CodecInit(SYNTH_FS);
 //#endif
 
-	parameterArray_init();
+	/* No stock drum parameter routing. */
 
 #if !EURORACK_MODULE
 	euklid_init();
@@ -69,10 +70,7 @@ void soundengine_init()
 	memset(midi_MidiChannels,0,8);
 //	memset(midi_NoteOverride,0,7);
 
-	initDrumVoice();
-	Snare_init();
-	HiHat_init();
-	Cymbal_init();
+	
 
 	//precalc the first dma buffer block
 	soundengine_calcNextSampleBlock();
@@ -122,8 +120,8 @@ void soundengine_process()
 
 
 
-	preset_morph_tick();
-	//preset_morph_tick();
-	//preset_morph_tick();
+	/* No drum kit morph processing. */
+	///* No drum kit morph processing. */
+	///* No drum kit morph processing. */
 
 }

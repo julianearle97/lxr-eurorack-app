@@ -17,6 +17,7 @@
 #include "ledHandler.h"
 #include "buttonHandler.h"
 #include "encoder.h"
+#include "Soundengine/QuadSynth.h"
 #include "IO/adcPots.h"
 #include "Preset/PresetManager.h"
 #include "Soundengine/Soundengine.h"
@@ -221,291 +222,25 @@ int main(void)
 
 
 
-  menu_init();
-//HAL_ADC_Start(&hadc1);
-
-
-
-
-  //we have to read out the pots once to have a defined state before loading the preset data
   HAL_ADC_Start_DMA(&hadc1, (uint32_t*)adc_buf, ADC_BUF_LEN);
-  adc_checkPots();
-  adc_checkPots();
-
-  CV_Init();
-
   MX_FATFS_ReInit();
-
-	//print boot up message
-lcd_clear();
-lcd_string("Sonic Potions");
-//goto 2nd line
-lcd_setcursor(0,2);
-lcd_string("LXR2 Drums V");
-lcd_string(FIRMWARE_VERSION);
-
-lcd_showSplash();
-
-
-uint8_t sd_card_ok = 0;
-//---- mount sd card ----  //todo move to preset manager or other matching .c file
-//FatFs[0] = 0;
-FRESULT res = f_mount((FATFS*)&SDFatFS, (TCHAR const*)SDPath,1);
-if( res != FR_OK)
-{
-
-	lcd_home();
-
-	//uint8_t error = 1;
-	switch(res)
-	{
-		// There is no valid FAT volume on the drive or wrong lower layer implementation.
-		case FR_NO_FILESYSTEM:
-			lcd_clear();
-			lcd_string("SD error:");
-			//goto 2nd line
-			lcd_setcursor(0,2);
-			lcd_string("No FS found!");
-			HAL_Delay(1000);
-			sd_formatRoutine();
-			break;
-
-		// The lower layer, disk_read, disk_write or disk_ioctl function, reported that an unrecoverable hard error occured.
-		case FR_DISK_ERR:
-			lcd_clear();
-			lcd_string("SD error:");
-			//goto 2nd line
-			lcd_setcursor(0,2);
-			lcd_string("Disk error!");
-			HAL_Delay(1000);
-			break;
-
-		/*The lower layer, disk_initialize function, reported that the storage device could not be got ready to work. One of the following possibilities is suspected.
-
-		No medium in the drive.
-		Wrong lower layer implementation.
-		Wrong hardware configuration.
-		The storage device has broken.
-		*/
-		case FR_NOT_READY:
-			lcd_clear();
-			lcd_string("SD error:");
-			//goto 2nd line
-			lcd_setcursor(0,2);
-			lcd_string("No Card!");
-			HAL_Delay(1000);
-			break;
-
-
-
-		default:
-			lcd_clear();
-			lcd_string("SD error:");
-			//goto 2nd line
-			lcd_setcursor(0,2);
-			lcd_string("unknown!");
-			HAL_Delay(1000);
-			break;
-
-	}
-
-
-
-}
-else
-{
-	sd_card_ok = 1;
-}
-
-HAL_Delay(1000);
-lcd_clear();
-
-adc_checkPots();
-adc_checkPots();
-
-//-----------------------
-
-sprintf(currentFolder, "/proj00");
-if(sd_card_ok)
-{
-
-
-
-
-	FRESULT res;
-	FILINFO fno;
-
-	res = f_stat(currentFolder, &fno);
-	if(res == FR_NO_FILE)
-	{
-		res = f_mkdir(currentFolder);
-		if(res == FR_OK)
-		{
-			f_chdir(currentFolder);
-		}
-	}
-	else
-	{
-		f_chdir(currentFolder);
-	}
-}
-
-	soundengine_init();
-
-	if(sd_card_ok)
-	{
-		if(!preset_loadGlobals())
-		{
-			lcd_clear();
-			lcd_home();
-			lcd_string(PSTR("glo.cfg error"));
-			lcd_setcursor(0,2);
-			lcd_string("Using defaults.");
-			preset_createGlobals();
-			HAL_Delay(1000);
-
-		}
-	}
-
-	//load init preset
-	if(sd_card_ok)
-	{
-
-
-
-		f_chdir(currentFolder);
-
-		//load all 64 kits from sd card
-		lcd_clear();
-		lcd_home();
-		lcd_string(PSTR("Loading kits"));
-		lcd_setcursor(0,2);
-		lcd_string("from SD card");
-
-		for(uint8_t i=0;i<NUM_KIT_SLOTS;i++)
-		{
-			preset_loadDrumsetSD(i);
-		}
-
-		//init morph target to peset 0
-		//morphParameters = mainParameters[0];
-		activeParameters[PAR_MORPH_TARGET] = 0;
-	}
-
-if(sd_card_ok)
-{
-	//return to project 0
-	f_chdir("/proj00");
-
-	uint8_t lastUsedPreset;
-	preset_loadLastUsedPresetNrFromSD(&lastUsedPreset);
-	preset_loadDrumsetRam(lastUsedPreset,0, 1);
-	menu_selectedPresetNr[SAVE_TYPE_KIT] = lastUsedPreset;
-}
-else
-{
-  preset_init(0);
-  preset_loadDefaultGlobals();
-}
-
-//f_unmount((TCHAR const*)SDPath);
-
-  HAL_TIM_Base_Start_IT(&htim14); 	//our own own systick - prio 0 - higher prio comes first
-#if CALC_SAMPLES_IN_INTERRUPT
-#if USE_INTERRUPT_ONLY_DURING_SAVE_PROJ
-
-#else
-  HAL_TIM_Base_Start_IT(&htim2);	//calc sample interrupt - prio 1
-#endif
-#endif
- // HAL_TIM_Base_Start_IT(&htim13);
-
-
-uint8_t lastSdState = BSP_SD_IsDetected();
-buttonHandler_init(); //to make sure all leds are properly lit after boot
-
-//make sure to have the tmp folder active
-preset_initTmpFolder();
-//----- load tmp stuff --------
-//manually saved files
-//loadTmpFolderFiles();
-//autosave kit
-preset_LoadTmpKit();
-//autosave pattern
-//preset_LoadTmpPat();
-
-
-preset_resetAllSaveTimers();
-//-----------------------------
-
-
-lcd_process_display_interrupt = 1;
-
-
-//start voice control
-voiceControl_start();
-
-
-  while (1)
-  {
-
-	  //check SD card
-	  if((BSP_SD_IsDetected() == SD_PRESENT) &&  (lastSdState == SD_NOT_PRESENT))
-	  {
-			MX_FATFS_ReInit();
-			f_mount(0, (TCHAR const*)SDPath, 0); //un-mount
-			memset((FATFS*)&SDFatFS,0,sizeof(FATFS)); //clear FS object to force reinit
-			res = f_mount((FATFS*)&SDFatFS, (TCHAR const*)SDPath,1);
-			if( res != FR_OK)
-			{
-				menu_showSdError( res);
-			}
-	  }
-	  lastSdState = BSP_SD_IsDetected();
-
-//	  soundengine_process();
-	  //TODO clean up this multi call mess!!!!
-
-	//  menu_tick();
-	  CV_process();
-	  soundengine_process();
-	  adc_checkPots();
-	  soundengine_process();
-	//  menu_tick();
-	  //buttonHandler_tick();
-	  adc_checkPots();
-	  soundengine_process();
-	//  menu_tick();
-
-	  //get the encoder values
-	  menu_parseEncoder(encode_read4(),encode_readButton());
-	  soundengine_process();
-	//  menu_tick();
-	  led_tickHandler();
-	  soundengine_process();
-	//  menu_tick();
-	  adc_checkPots();
-	  soundengine_process();
-	//  menu_tick();
-	  screensaver_check();
-	  soundengine_process();
-	//  menu_tick();
-
-	  //update the menu according to the encoder values
-	  dio_process();
-	  soundengine_process();
-	//  menu_tick();
-	  adc_checkPots();
-	//  menu_tick();
-	  soundengine_process();
-	//  menu_tick();
-	//  adc_checkFaders();
-	  adc_checkCv();
-	  soundengine_process();
-	//  menu_tick();
-
-	  //check if we have to save something
-	  preset_processTimer();
+  lcd_clear();
+  lcd_string("LXR QUAD SYNTH");
+  lcd_setcursor(0,2);
+  lcd_string("MODIFIED V" FIRMWARE_VERSION);
+  HAL_Delay(500);
+  lcd_clear();
+  soundengine_init();
+  qs_ui_init();
+  lcd_process_display_interrupt = 1;
+  HAL_TIM_Base_Start_IT(&htim14);
+  HAL_TIM_Base_Start_IT(&htim2);
+  while (1) {
+    adc_checkPots();
+    menu_parseEncoder(encode_read4(),encode_readButton());
+    dio_process();
+    qs_ui_service();
+    soundengine_process();
   }
 }
 
@@ -795,7 +530,8 @@ static void init_gpio(void)
 	// port D: SD card, accent inputs and the trigger inputs, which interrupt on the falling edge
 	gpio_config(SDIO_CS_GPIO_Port, SDIO_CS_Pin, GPIO_MODE_INPUT, GPIO_NOPULL, GPIO_SPEED_FREQ_LOW);
 	gpio_config(GPIOD, Accent_1_Pin|SD_CD_Pin|Accent_5_Pin|Accent_3_Pin|Accent_4_Pin|Accent_2_Pin|Accent_6_Pin, GPIO_MODE_INPUT, GPIO_PULLUP, GPIO_SPEED_FREQ_LOW);
-	gpio_config(GPIOD, EXTI9_Trigger_7_Pin|EXT10I_Trigger_3_Pin|EXT11I_Trigger_2_Pin|EXT12I_Trigger_6_Pin|EXT13I_Trigger_5_Pin|EXTI14_Trigger_4_Pin|EXTI15_Trigger_1_Pin, GPIO_MODE_IT_FALLING, GPIO_PULLUP, GPIO_SPEED_FREQ_LOW);
+	gpio_config(GPIOD, EXT10I_Trigger_3_Pin|EXT11I_Trigger_2_Pin|EXTI14_Trigger_4_Pin|EXTI15_Trigger_1_Pin, GPIO_MODE_IT_FALLING, GPIO_PULLUP, GPIO_SPEED_FREQ_LOW);
+	gpio_config(GPIOD, EXTI9_Trigger_7_Pin|EXT12I_Trigger_6_Pin|EXT13I_Trigger_5_Pin, GPIO_MODE_INPUT, GPIO_PULLUP, GPIO_SPEED_FREQ_LOW);
 
 	// port E: LCD, encoder, LEDs and buttons
 	gpio_config(GPIOE, LED_3_Pin|LED_1_Pin, GPIO_MODE_OUTPUT_PP, GPIO_NOPULL, GPIO_SPEED_FREQ_LOW);
@@ -805,7 +541,7 @@ static void init_gpio(void)
 
 	// trigger input interrupts: trigger 7 on EXTI9_5, triggers 1-6 on EXTI15_10
 	HAL_NVIC_SetPriority(EXTI9_5_IRQn, 3, 0);
-	HAL_NVIC_EnableIRQ(EXTI9_5_IRQn);
+	/* Trigger 7 is disabled in Quad Synth. */
 	HAL_NVIC_SetPriority(EXTI15_10_IRQn, 0, 0);
 	HAL_NVIC_EnableIRQ(EXTI15_10_IRQn);
 }

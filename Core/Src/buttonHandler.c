@@ -1,3 +1,4 @@
+#include "Soundengine/QuadSynth.h"
 /*
  * buttonHandler.c
  *
@@ -1840,6 +1841,7 @@ void buttonHandler_voiceButtonReleased(uint8_t voiceNr)
 
 //--------------------------------------------------------
 void buttonHandler_buttonPressed(uint8_t buttonNr) {
+ qs_ui_button(buttonNr,1); return;
 
 	screensaver_touch();
 
@@ -2365,6 +2367,7 @@ void buttonHandler_buttonPressed(uint8_t buttonNr) {
 //--------------------------------------------------------
 void buttonHandler_buttonReleased(uint8_t buttonNr)
 {
+ qs_ui_button(buttonNr,0); return;
 
 	switch (buttonNr)
 	{

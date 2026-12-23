@@ -313,14 +313,14 @@ void EXTI15_10_IRQHandler(void)
 	{
 		__HAL_GPIO_EXTI_CLEAR_IT(GPIO_PIN_12);
 
-		voiceTriggered[5] = 1;
+		/* Unused trigger 6. */
 	}
 
 	if(__HAL_GPIO_EXTI_GET_IT(GPIO_PIN_13) != RESET)
 	{
 		__HAL_GPIO_EXTI_CLEAR_IT(GPIO_PIN_13);
 
-		voiceTriggered[4] = 1;
+		/* Unused trigger 5. */
 	}
 
 	if(__HAL_GPIO_EXTI_GET_IT(GPIO_PIN_14) != RESET)
@@ -363,7 +363,7 @@ void EXTI9_5_IRQHandler(void)
 
 		const uint8_t voice = 6;
 		const uint8_t vel = Trigger_getAccent(voice);
-		voiceControl_noteOn(voice , SEQ_DEFAULT_NOTE, vel);
+		(void)voice; (void)vel; /* Trigger 7 disabled. */
 	}
 #if !EURORACK_MODULE
 	/* EXTI line interrupt detected */
