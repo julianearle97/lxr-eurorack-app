@@ -12,6 +12,8 @@
  * NOTICE.md. See LICENSE and NOTICE.md in the root of the repository.
  */
 #include "Soundengine/Soundengine.h"
+#include "Soundengine/QuadSynth.h"
+#include "DualInstrument.h"
 #include "Soundengine/AudioCodecManager.h"
 #include "Preset/PresetManager.h"
 #include <string.h>
@@ -23,7 +25,8 @@ uint8_t soundengine_calcNextSampleBlock()
 	if(bCurrentSampleValid!= SAMPLE_VALID)
 	{
 	#if USE_DAC2
-		mixer_calcNextSampleBlock((int16_t*)&dma_buffer[bCurrentSampleValid*(OUTPUT_DMA_SIZE*2)],(int16_t*)&dma_buffer2[bCurrentSampleValid*(OUTPUT_DMA_SIZE*2)]);
+		if(dual_mode==DUAL_SYNTH)qs_hardware_render(&dma_buffer[bCurrentSampleValid*(OUTPUT_DMA_SIZE*2)],&dma_buffer2[bCurrentSampleValid*(OUTPUT_DMA_SIZE*2)]);
+		else mixer_calcNextSampleBlock((int16_t*)&dma_buffer[bCurrentSampleValid*(OUTPUT_DMA_SIZE*2)],(int16_t*)&dma_buffer2[bCurrentSampleValid*(OUTPUT_DMA_SIZE*2)]);
 	#else
 		mixer_calcNextSampleBlock(&dma_buffer[bCurrentSampleValid*(OUTPUT_DMA_SIZE*2)],&dma_buffer2[(1-bCurrentSampleValid)*(OUTPUT_DMA_SIZE*2)]);
 	#endif
@@ -37,6 +40,7 @@ uint8_t soundengine_calcNextSampleBlock()
 
 void soundengine_init()
 {
+ if(dual_mode==DUAL_SYNTH){qs_init();CodecInit(SYNTH_FS);soundengine_calcNextSampleBlock();FPU->FPDSCR |= FPU_FPDSCR_FZ_Msk;return;}
 	mixer_init();
 
 
@@ -122,7 +126,7 @@ void soundengine_process()
 
 
 
-	preset_morph_tick();
+	if(dual_mode==DUAL_DRUM)preset_morph_tick();
 	//preset_morph_tick();
 	//preset_morph_tick();
 

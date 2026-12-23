@@ -1,3 +1,4 @@
+#include "DualInstrument.h"
 /*
  * presetManager.c
  *
@@ -114,7 +115,7 @@ static void rumble_loadKit(uint8_t kit)
 }
 
 
-char currentFolder[13];
+char currentFolder[128];
 
 //global morph parameter, set by PAR_MORPH and used by modulators
 uint8_t preset_morphValue;
@@ -1022,7 +1023,7 @@ FRESULT preset_loadLastUsedPresetNrFromSD(uint8_t* presetNr)
     *presetNr = 0;
     unsigned int bytesRead;
 
-    res = f_open((FIL*)&SDFile,"/state.idx",FA_OPEN_EXISTING | FA_READ);
+    res = f_open((FIL*)&SDFile,dual_drum_state_path(),FA_OPEN_EXISTING | FA_READ);
     if(res != FR_OK)
     {
     	//close the file handle
@@ -1044,7 +1045,7 @@ FRESULT preset_saveLastUsedPresetNrToSD(uint8_t presetNr)
     FRESULT res;
 
 	//open the file
-	res = f_open((FIL*)&SDFile,"/state.idx",FA_CREATE_ALWAYS | FA_WRITE);
+	res = f_open((FIL*)&SDFile,dual_drum_state_path(),FA_CREATE_ALWAYS | FA_WRITE);
 	if(res != FR_OK)
 	{
 		//close the file handle
@@ -2359,7 +2360,7 @@ FRESULT preset_saveProject(uint8_t presetNr)
 	}
 */
 	//change project folder
-	sprintf(currentFolder, "/proj%02d", presetNr);
+	dual_drum_project_path(currentFolder, presetNr);
 
 	res = f_stat(currentFolder, &fno);
 	if(res == FR_NO_FILE)
@@ -2655,7 +2656,7 @@ void preset_loadProjectNames(uint8_t projectNr)
 	FILINFO fno;
 
 	//change project folder
-	sprintf(currentFolder, "/proj%02d", projectNr);
+	dual_drum_project_path(currentFolder, projectNr);
 
 	res = f_stat(currentFolder, &fno);
 	if(res == FR_NO_FILE)
@@ -2723,7 +2724,7 @@ FRESULT preset_loadProject(uint8_t presetNr)
 	lcd_string(PSTR("0%"));
 
 	//change project folder
-	sprintf(currentFolder, "/proj%02d", presetNr);
+	dual_drum_project_path(currentFolder, presetNr);
 
 	res = f_stat(currentFolder, &fno);
 	if(res == FR_NO_FILE)

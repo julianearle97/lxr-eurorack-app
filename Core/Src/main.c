@@ -17,6 +17,8 @@
 #include "ledHandler.h"
 #include "buttonHandler.h"
 #include "encoder.h"
+#include "DualInstrument.h"
+#include "Soundengine/QuadSynth.h"
 #include "IO/adcPots.h"
 #include "Preset/PresetManager.h"
 #include "Soundengine/Soundengine.h"
@@ -53,6 +55,7 @@ float debugWatch = 0;
 void SystemClock_Config(void);
 void PeriphCommonClock_Config(void);
 static void init_gpio(void);
+static void gpio_config(GPIO_TypeDef *port, uint32_t pins, uint32_t mode, uint32_t pull, uint32_t speed);
 static void init_dma(void);
 static void init_adc1(void);
 static void init_i2s(I2S_HandleTypeDef *hi2s, SPI_TypeDef *instance);
@@ -241,7 +244,7 @@ lcd_clear();
 lcd_string("Sonic Potions");
 //goto 2nd line
 lcd_setcursor(0,2);
-lcd_string("CUSTOM V");
+lcd_string("DUAL V");
 lcd_string(FIRMWARE_VERSION);
 
 lcd_showSplash();
@@ -315,7 +318,33 @@ if( res != FR_OK)
 else
 {
 	sd_card_ok = 1;
+ dual_boot_read();
 }
+
+if(dual_mode==DUAL_SYNTH) {
+    gpio_config(GPIOD,EXTI9_Trigger_7_Pin|EXT12I_Trigger_6_Pin|EXT13I_Trigger_5_Pin,GPIO_MODE_INPUT,GPIO_PULLUP,GPIO_SPEED_FREQ_LOW);
+    HAL_NVIC_DisableIRQ(EXTI9_5_IRQn);
+    lcd_clear();
+    lcd_string("LXR QUAD SYNTH");
+    lcd_setcursor(0,2);
+    lcd_string("DUAL V" FIRMWARE_VERSION);
+    HAL_Delay(350);
+    lcd_clear();
+    soundengine_init();
+    qs_ui_init();
+    lcd_process_display_interrupt=1;
+    HAL_TIM_Base_Start_IT(&htim14);
+    HAL_TIM_Base_Start_IT(&htim2);
+    while(1) {
+      adc_checkPots();
+      menu_parseEncoder(encode_read4(),encode_readButton());
+      dio_process();
+      dual_service();
+      if(!dual_overlay_active())qs_ui_service();
+      soundengine_process();
+    }
+}
+if(sd_card_ok)dual_drum_prepare();
 
 HAL_Delay(1000);
 lcd_clear();
@@ -325,7 +354,7 @@ adc_checkPots();
 
 //-----------------------
 
-sprintf(currentFolder, "/proj00");
+dual_drum_project_path(currentFolder,0);
 if(sd_card_ok)
 {
 
@@ -395,7 +424,7 @@ if(sd_card_ok)
 if(sd_card_ok)
 {
 	//return to project 0
-	f_chdir("/proj00");
+	f_chdir(currentFolder);
 
 	uint8_t lastUsedPreset;
 	preset_loadLastUsedPresetNrFromSD(&lastUsedPreset);
@@ -459,7 +488,12 @@ voiceControl_start();
 			if( res != FR_OK)
 			{
 				menu_showSdError( res);
-			}
+			}else{
+                dual_drum_prepare();dual_drum_project_path(currentFolder,0);
+                FILINFO info;
+                if(f_stat(currentFolder,&info)==FR_NO_FILE)f_mkdir(currentFolder);
+                if(f_chdir(currentFolder)!=FR_OK)menu_showSdError(FR_NO_PATH);
+            }
 	  }
 	  lastSdState = BSP_SD_IsDetected();
 
@@ -487,7 +521,7 @@ voiceControl_start();
 	  adc_checkPots();
 	  soundengine_process();
 	//  menu_tick();
-	  screensaver_check();
+	  if(!dual_overlay_active())screensaver_check();
 	  soundengine_process();
 	//  menu_tick();
 
@@ -505,7 +539,8 @@ voiceControl_start();
 	//  menu_tick();
 
 	  //check if we have to save something
-	  preset_processTimer();
+	  dual_service();
+	  if(!dual_overlay_active())preset_processTimer();
   }
 }
 

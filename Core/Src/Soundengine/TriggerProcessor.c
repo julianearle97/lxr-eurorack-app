@@ -1,3 +1,4 @@
+#include "DualInstrument.h"
 /*
  * TriggerOut.c
  *
@@ -313,14 +314,14 @@ void EXTI15_10_IRQHandler(void)
 	{
 		__HAL_GPIO_EXTI_CLEAR_IT(GPIO_PIN_12);
 
-		voiceTriggered[5] = 1;
+		if(dual_mode==DUAL_DRUM)voiceTriggered[5] = 1;
 	}
 
 	if(__HAL_GPIO_EXTI_GET_IT(GPIO_PIN_13) != RESET)
 	{
 		__HAL_GPIO_EXTI_CLEAR_IT(GPIO_PIN_13);
 
-		voiceTriggered[4] = 1;
+		if(dual_mode==DUAL_DRUM)voiceTriggered[4] = 1;
 	}
 
 	if(__HAL_GPIO_EXTI_GET_IT(GPIO_PIN_14) != RESET)
@@ -363,7 +364,7 @@ void EXTI9_5_IRQHandler(void)
 
 		const uint8_t voice = 6;
 		const uint8_t vel = Trigger_getAccent(voice);
-		voiceControl_noteOn(voice , SEQ_DEFAULT_NOTE, vel);
+		if(dual_mode==DUAL_DRUM)voiceControl_noteOn(voice , SEQ_DEFAULT_NOTE, vel);
 	}
 #if !EURORACK_MODULE
 	/* EXTI line interrupt detected */

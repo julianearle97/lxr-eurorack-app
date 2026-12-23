@@ -49,6 +49,7 @@ add_library(lxr_ui OBJECT
     Src/frontPanelParser.c
     Src/Parameters.c
     Src/menu/Cc2Text.c
+    Src/menu/QuadSynthUI.c
     Src/menu/menu.c
     Src/menu/screensaver.c
 )
@@ -106,6 +107,9 @@ add_library(lxr_engine OBJECT
     Src/Soundengine/FIFO.c
     Src/Soundengine/FxBus.c
     Src/Soundengine/ModMatrix_Processor.c
+    Src/DualInstrument.c
+    Src/Soundengine/QuadSynth.c
+    Src/Soundengine/QuadSynthHardware.c
     Src/Soundengine/Soundengine.c
     Src/Soundengine/SampleVoiceBank.c
     Src/Soundengine/SampleVoiceControl.c

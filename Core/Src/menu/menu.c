@@ -1,3 +1,5 @@
+#include "DualInstrument.h"
+#include "Soundengine/QuadSynth.h"
 /*
  * Copyright (C) 2012-2026 Erica Synths
  * SPDX-License-Identifier: GPL-3.0-only
@@ -1120,6 +1122,7 @@ uint8_t sendDisplayBuffer()
 //-----------------------------------------------------------------
 void menu_tick()
 {
+ if(dual_overlay_active()||dual_mode==DUAL_SYNTH){sendDisplayBuffer();return;}
 
 	if((menu_activePage == PATTERN_SAVE_PAGE_OK) || (menu_activePage == KIT_SAVE_PAGE_OK))
 	{
@@ -2026,6 +2029,8 @@ void menu_debugPrint(char* c)
 // repaint the screen
 void menu_repaint()
 {
+ if(dual_overlay_active()){dual_paint();return;}
+ if(dual_mode==DUAL_SYNTH){qs_ui_paint();return;}
 	if(screensaver_Active) return;
 
 	visibleCursor = 0;
@@ -3008,6 +3013,8 @@ static void getMenuItemNameForValue(const uint8_t menuId, const uint8_t curParmV
 // button - 1 if the button is depressed, 0 if its not
 void menu_parseEncoder(int8_t inc, uint8_t button)
 {
+ if(dual_encoder(inc,button))return;
+ if(dual_mode==DUAL_SYNTH){qs_ui_encoder(inc,button);return;}
 	uint8_t btnClicked=0;
 	// handle the button being clicked or released
 	if(button != lastEncoderButton) { // was the button clicked?
@@ -4388,6 +4395,7 @@ static uint8_t getDtypeValue(uint8_t value, uint16_t paramNr)
 //-----------------------------------------------------------------
 uint8_t menu_getDisplayParameterType(uint8_t pos)
 {
+ if(dual_overlay_active()||dual_mode==DUAL_SYNTH)return DTYPE_0B127;
 	const uint8_t activePage		= (menuIndex&MASK_PAGE)>>PAGE_SHIFT;
 	const uint8_t activeParameter	= menuIndex & MASK_PARAMETER;
 	const uint8_t isOn2ndPage		= ( activeParameter > 3) * 4;
@@ -4408,6 +4416,8 @@ uint8_t menu_getDisplayParameterType(uint8_t pos)
 //-----------------------------------------------------------------
 uint8_t menu_parseKnobValue(uint8_t potNr, int16_t diff)
 {
+ if(dual_knob(potNr,diff))return 0;
+ if(dual_mode==DUAL_SYNTH)return qs_ui_knob(potNr,diff);
 	screensaver_touch();
 	preset_touchTimer(PRESET_KIT_TIMER);
 

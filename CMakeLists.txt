@@ -3,7 +3,7 @@
 
 cmake_minimum_required(VERSION 3.21)
 
-# LXR V2 Eurorack drum module firmware (STM32F765VG, Cortex-M7).
+# LXR V2 Eurorack dual instrument firmware (STM32F765VG, Cortex-M7).
 #
 #   cmake --preset release
 #   cmake --build --preset release
@@ -20,8 +20,8 @@ if(NOT CMAKE_TOOLCHAIN_FILE)
 endif()
 
 project(LXR_V2_STM32F765_Eurorack
-    VERSION 1.58.2
-    DESCRIPTION "LXR V2 Eurorack drum module firmware"
+    VERSION 3.00
+    DESCRIPTION "LXR V2 Eurorack dual instrument firmware"
     LANGUAGES C ASM
 )
 

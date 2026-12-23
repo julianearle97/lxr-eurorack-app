@@ -1,3 +1,5 @@
+#include "DualInstrument.h"
+#include "Soundengine/QuadSynth.h"
 /*
  * buttonHandler.c
  *
@@ -1839,7 +1841,10 @@ void buttonHandler_voiceButtonReleased(uint8_t voiceNr)
 }
 
 //--------------------------------------------------------
+void dual_open_drum_settings(void){buttonHandler_handleModeButtons(SELECT_MODE_MENU);menu_resetActiveParameter();}
 void buttonHandler_buttonPressed(uint8_t buttonNr) {
+ if(dual_button(buttonNr,1))return;
+ if(dual_mode==DUAL_SYNTH){qs_ui_button(buttonNr,1);return;}
 
 	screensaver_touch();
 
@@ -2365,6 +2370,8 @@ void buttonHandler_buttonPressed(uint8_t buttonNr) {
 //--------------------------------------------------------
 void buttonHandler_buttonReleased(uint8_t buttonNr)
 {
+ if(dual_button(buttonNr,0))return;
+ if(dual_mode==DUAL_SYNTH){qs_ui_button(buttonNr,0);return;}
 
 	switch (buttonNr)
 	{
